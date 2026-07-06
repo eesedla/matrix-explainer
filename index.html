@@ -19,21 +19,21 @@
     /* Signal palette */
     --signal-yellow: #f4c913;
     --teal:          #23685b;
-    --teal-fill:     #d4ede9;
-    --teal-line:     #8fc4ba;
+    --teal-fill:     #daeae5;
+    --teal-line:     #51a89a;
     --yellow-fill:   #fbf0c8;   /* Group II bar */
-    --yellow-line:   #e3c14b;
-    --yellow-text:   #a3820b;   /* legible yellow for labels on white */
+    --yellow-line:   #f4c913;
+    --yellow-text:   #f4c913;   /* legible yellow for labels on white */
     --red:           #d64d4d;
-    --red-text:      #b03a3a;
+    --red-text:      #d64d4d;
     --red-fill:      #fce9e9;   /* Group III bar */
-    --red-line:      #e5a8a8;
+    --red-line:      #d64d4d;
     --slate:         #404f54;
-    --ink:           #27343a;
+    --ink:           #404F54;
     --gray:          #404F54;
-    --gray-text:     #6b7479;
-    --gray-faint:    #a7aeb0;
-    --grid:          #e7e9ea;
+    --gray-text:     #879599;
+    --gray-faint:    #879599;
+    --grid:          #ccd8db;
 
     --font-display: 'Inter', system-ui, sans-serif;
     --font-label:   'Roboto Condensed', system-ui, sans-serif;
@@ -148,6 +148,18 @@
     .fade { opacity: 1; transform: none; transition: none; }
   }
 
+  /* Mitigating/aggravating lines drawing outward from the range dot */
+  .factor-line { transition: stroke-dashoffset 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
+  .arrow-path { opacity: 0; transition: opacity 0.2s ease; }
+  .range-dot {
+    transform-origin: 550px 432px;
+    transform: scale(0);
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .factor-line, .arrow-path, .range-dot { transition: none; }
+  }
+
   @media (max-width: 480px) {
     .viz-heading { font-size: 20px; }
     .viz-header { padding: 16px 16px 14px; }
@@ -228,14 +240,17 @@
         <text class="zone-label" x="705" y="414" text-anchor="middle" fill="var(--red-text)">AGGRAVATING FACTORS</text>
 
         <defs>
-          <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <marker id="arw-mit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="arrow-path" d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arw-agg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="arrow-path" d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
           </marker>
         </defs>
 
-        <line x1="538" y1="432" x2="288" y2="432" stroke="var(--teal)" stroke-width="2" marker-end="url(#arw)"/>
-        <line x1="562" y1="432" x2="812" y2="432" stroke="var(--red)" stroke-width="2" marker-end="url(#arw)"/>
-        <circle cx="550" cy="432" r="4.5" fill="var(--slate)"/>
+        <line id="lineMit" class="factor-line" x1="538" y1="432" x2="288" y2="432" stroke="var(--teal)" stroke-width="2" marker-end="url(#arw-mit)"/>
+        <line id="lineAgg" class="factor-line" x1="562" y1="432" x2="812" y2="432" stroke="var(--red)" stroke-width="2" marker-end="url(#arw-agg)"/>
+        <circle class="range-dot" cx="550" cy="432" r="4.5" fill="var(--slate)"/>
 
         <text class="factor-ex" x="395" y="458" text-anchor="middle">Accepting responsibility,</text>
         <text class="factor-ex" x="395" y="473" text-anchor="middle">lack of prior discipline</text>
@@ -245,7 +260,7 @@
       </svg>
     </div>
 
-    <p class="sig-src fade">Penalty ranges shown are illustrative; the matrix sets specific ranges for each violation. The current version was reviewed and approved by the city and the independent Community Police Commission in XXXX. Source: Cleveland Division of Police policies.</p>
+    <p class="sig-src fade">Penalty ranges shown are illustrative; the matrix sets specific ranges for each violation. The current version was reviewed and approved by the city and the independent Community Police Commission, effective since 2019.</p>
 
   </div>
 </div>
@@ -262,6 +277,50 @@
   }, { threshold: 0.15 });
 
   document.querySelectorAll('.fade').forEach(el => observer.observe(el));
+
+  (function animateFactorLines() {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const lines = document.querySelectorAll('.factor-line');
+
+    lines.forEach(line => {
+      const length = line.getTotalLength();
+      line.style.strokeDasharray = length;
+      line.style.strokeDashoffset = reduceMotion ? 0 : length;
+    });
+
+    if (reduceMotion) {
+      document.querySelectorAll('.range-dot').forEach(dot => dot.style.transform = 'scale(1)');
+      document.querySelectorAll('.arrow-path').forEach(arrow => arrow.style.opacity = 1);
+      return;
+    }
+
+    const lineObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const svg = entry.target;
+
+        const dot = svg.querySelector('.range-dot');
+        if (dot) dot.style.transform = 'scale(1)';
+
+        svg.querySelectorAll('.factor-line').forEach((line, i) => {
+          const delay = 0.25 + i * 0.18;
+          line.style.transitionDelay = delay + 's';
+          line.style.strokeDashoffset = '0';
+
+          const markerId = line.getAttribute('marker-end').match(/url\(#(.+)\)/)[1];
+          const arrow = svg.querySelector('#' + markerId + ' .arrow-path');
+          if (arrow) {
+            arrow.style.transitionDelay = (delay + 0.75) + 's';
+            arrow.style.opacity = '1';
+          }
+        });
+
+        lineObserver.unobserve(svg);
+      });
+    }, { threshold: 0.3 });
+
+    document.querySelectorAll('.chart-scroll svg').forEach(svg => lineObserver.observe(svg));
+  })();
 </script>
 
 </body>
